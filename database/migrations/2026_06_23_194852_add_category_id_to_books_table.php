@@ -1,4 +1,5 @@
 <?php
+
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -9,7 +10,6 @@ return new class extends Migration
     {
         Schema::table('books', function (Blueprint $table) {
             $table->foreignId('kategori_id')->nullable()->constrained('categories')->onDelete('set null');
-            $table->integer('available_stock')->default(0);
         });
     }
 
@@ -17,7 +17,7 @@ return new class extends Migration
     {
         Schema::table('books', function (Blueprint $table) {
             $table->dropForeign(['kategori_id']);
-            $table->dropColumn(['kategori_id', 'available_stock']);
+            $table->dropColumn(['kategori_id']);
         });
     }
 };

@@ -1,4 +1,5 @@
 <?php
+
 namespace Database\Seeders;
 
 use App\Models\Book;
@@ -12,8 +13,8 @@ class BookSeeder extends Seeder
     {
         $categories = Category::all();
         if ($categories->isEmpty()) {
-            $this->command->error('No categories found. Run CategorySeeder first.');
-            return;
+            $this->call(CategorySeeder::class);
+            $categories = Category::all();
         }
 
         // create 10 sample books
