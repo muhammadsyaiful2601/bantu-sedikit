@@ -41,19 +41,34 @@
                                 </td>
                                 <td>{{ $member->created_at->format('d/m/Y') }}</td>
                                 <td>
-                                    @if (!$member->is_verified)
-                                        <form action="{{ route('members.send-verification', $member->id) }}" method="POST"
+                                    <div class="d-flex flex-nowrap gap-1 align-items-center">
+                                        @if (!$member->is_verified)
+                                            <form action="{{ route('members.send-verification', $member->id) }}"
+                                                method="POST" class="d-inline">
+                                                @csrf
+                                                <button type="submit" class="btn btn-info btn-sm"
+                                                    title="Kirim link verifikasi ke email"
+                                                    onclick="return confirm('Kirim link verifikasi ke email {{ $member->email }}?')">
+                                                    <i class="fas fa-envelope"></i>
+                                                </button>
+                                            </form>
+                                        @endif
+
+                                        <a href="{{ route('members.edit', $member->id) }}" class="btn btn-warning btn-sm"
+                                            title="Edit member">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
+
+                                        <form action="{{ route('members.destroy', $member->id) }}" method="POST"
                                             class="d-inline">
                                             @csrf
-                                            <button type="submit" class="btn btn-info btn-sm"
-                                                onclick="return confirm('Kirim OTP verifikasi ke email {{ $member->email }}?')">
-                                                <i class="fas fa-envelope"></i> Kirim Verifikasi
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-danger btn-sm" title="Hapus akun member"
+                                                onclick="return confirm('Hapus akun member {{ $member->name }}? Semua data terkait akan dihapus.')">
+                                                <i class="fas fa-trash"></i>
                                             </button>
                                         </form>
-                                    @else
-                                        <span class="text-success"><i class="fas fa-check-circle"></i> Sudah
-                                            diverifikasi</span>
-                                    @endif
+                                    </div>
                                 </td>
                             </tr>
                         @empty

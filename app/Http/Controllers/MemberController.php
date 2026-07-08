@@ -30,12 +30,14 @@ class MemberController extends Controller
     {
         $request->validate([
             'nama' => 'required|string|max:255',
-            'email' => 'required|email|unique:members',
+            'email' => 'required|email|unique:members|unique:users',
             'no_telepon' => 'required|string|max:15',
-            'alamat' => 'required|string'
+            'alamat' => 'required|string',
+            'password' => 'required|string|min:6'
         ]);
 
-        Member::create([
+        // Buat record di tabel members
+        $member = Member::create([
             'kode_member' => 'MB-' . strtoupper(Str::random(8)),
             'nama' => $request->nama,
             'email' => $request->email,
@@ -45,37 +47,109 @@ class MemberController extends Controller
             'status' => 'aktif'
         ]);
 
-        return redirect()->route('members.index')
-            ->with('success', 'Member berhasil ditambahkan.');
-    }
-
-    public function edit(Member $member)
-    {
-        return view('members.edit', compact('member'));
-    }
-
-    public function update(Request $request, Member $member)
-    {
-        $request->validate([
-            'nama' => 'required|string|max:255',
-            'email' => 'required|email|unique:members,email,' . $member->id,
-            'no_telepon' => 'required|string|max:15',
-            'alamat' => 'required|string',
-            'status' => 'required|in:aktif,nonaktif'
+        // Buat akun User untuk login
+        $user = User::create([
+            'name' => $request->nama,
+            'email' => $request->email,
+            'password' => $request->password,
+            'role' => 'member',
+            'is_verified' => false
         ]);
 
-        $member->update($request->all());
+        // Generate token verifikasi
+        VerificationToken::where('user_id', $user->id)->delete();
+        $token = hash('sha256', $user->email . Str::random(32) . now());
+        VerificationToken::create([
+            'user_id' => $user->id,
+            'token' => $token,
+            'expired_at' => Carbon::now()->addDays(1)
+        ]);
+
+        // Kirim email verifikasi
+        $verificationUrl = route('verify.account', ['token' => $token]);
+
+        try {
+            Mail::send('emails.verification', [
+                'name' => $user->name,
+                'verificationUrl' => $verificationUrl
+            ], function ($message) use ($user) {
+                $message->to($user->email)
+                    ->subject('Verifikasi Akun - Perpustakaan');
+            });
+        } catch (\Exception $e) {
+            Log::error('Mail Error: ' . $e->getMessage());
+            return redirect()->route('members.index')
+                ->with('warning', 'Member berhasil ditambahkan, tetapi gagal mengirim email verifikasi. Silakan kirim ulang dari halaman member.');
+        }
+
+        return redirect()->route('members.index')
+            ->with('success', 'Member berhasil ditambahkan. Link verifikasi telah dikirim ke email ' . $user->email);
+    }
+
+    public function edit($id)
+    {
+        $user = User::findOrFail($id);
+        $member = Member::where('email', $user->email)->firstOrFail();
+        return view('members.edit', compact('user', 'member'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $user = User::findOrFail($id);
+        $member = Member::where('email', $user->email)->firstOrFail();
+
+        $request->validate([
+            'nama' => 'required|string|max:255',
+            'email' => 'required|email|unique:members,email,' . $member->id . '|unique:users,email,' . $user->id,
+            'no_telepon' => 'required|string|max:15',
+            'alamat' => 'required|string',
+            'status' => 'required|in:aktif,nonaktif',
+            'password' => 'nullable|string|min:6'
+        ]);
+
+        // Update data member
+        $member->update([
+            'nama' => $request->nama,
+            'email' => $request->email,
+            'no_telepon' => $request->no_telepon,
+            'alamat' => $request->alamat,
+            'status' => $request->status
+        ]);
+
+        // Update data user
+        $userData = [
+            'name' => $request->nama,
+            'email' => $request->email,
+        ];
+
+        if ($request->filled('password')) {
+            $userData['password'] = $request->password;
+        }
+
+        $user->update($userData);
 
         return redirect()->route('members.index')
             ->with('success', 'Member berhasil diupdate.');
     }
 
-    public function destroy(Member $member)
+    public function destroy($id)
     {
-        $member->delete();
+        $user = User::findOrFail($id);
+        $member = Member::where('email', $user->email)->first();
+
+        // Hapus token verifikasi jika ada
+        VerificationToken::where('user_id', $user->id)->delete();
+
+        // Hapus user
+        $user->delete();
+
+        // Hapus member jika ada
+        if ($member) {
+            $member->delete();
+        }
 
         return redirect()->route('members.index')
-            ->with('success', 'Member berhasil dihapus.');
+            ->with('success', 'Akun member berhasil dihapus.');
     }
 
     /**

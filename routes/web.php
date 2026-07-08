@@ -41,11 +41,21 @@ Route::post('/login', function (Request $request) {
 
     $user = \App\Models\User::where('email', $request->email)->first();
 
-    // Cek apakah user sudah terverifikasi OTP
+    // Cek apakah user sudah terverifikasi
     if ($user && !$user->is_verified) {
-        session(['register_email' => $user->email]);
-        return redirect()->route('otp.verify.form')
-            ->with('error', 'Akun Anda belum terverifikasi. Silakan verifikasi OTP terlebih dahulu.');
+        // Cek apakah user memiliki OTP (registrasi via form register)
+        $hasOtp = \App\Models\EmailOtp::where('email', $request->email)->exists();
+
+        if ($hasOtp) {
+            session(['register_email' => $user->email]);
+            return redirect()->route('otp.verify.form')
+                ->with('error', 'Akun Anda belum terverifikasi. Silakan verifikasi OTP terlebih dahulu.');
+        }
+
+        // Jika tidak ada OTP (didaftarkan oleh admin), arahkan ke login dengan pesan
+        return back()->withErrors([
+            'email' => 'Akun Anda belum terverifikasi. Silakan cek email untuk link verifikasi.',
+        ])->onlyInput('email');
     }
 
     if (auth()->attempt($credentials, $request->remember)) {
@@ -102,7 +112,12 @@ Route::middleware(['auth'])->group(function () {
 
     // Members - Admin only
     Route::middleware(['check.role:admin'])->group(function () {
-        Route::resource('members', MemberController::class);
+        Route::get('/members', [MemberController::class, 'index'])->name('members.index');
+        Route::get('/members/create', [MemberController::class, 'create'])->name('members.create');
+        Route::post('/members', [MemberController::class, 'store'])->name('members.store');
+        Route::get('/members/{id}/edit', [MemberController::class, 'edit'])->name('members.edit');
+        Route::put('/members/{id}', [MemberController::class, 'update'])->name('members.update');
+        Route::delete('/members/{id}', [MemberController::class, 'destroy'])->name('members.destroy');
         Route::post('/members/{id}/send-verification', [MemberController::class, 'sendVerification'])
             ->name('members.send-verification');
     });
