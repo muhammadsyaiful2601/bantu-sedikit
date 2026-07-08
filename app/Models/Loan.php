@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -77,10 +78,10 @@ class Loan extends Model
         if ($this->status === 'dikembalikan' && $this->return_date) {
             return Carbon::parse($this->return_date)->greaterThan($this->due_date);
         }
-        
+
         // Masih dipinjam
-        return Carbon::now()->greaterThan($this->due_date) && 
-               ($this->status === 'dipinjam' || $this->status === 'terlambat');
+        return Carbon::now()->greaterThan($this->due_date) &&
+            ($this->status === 'dipinjam' || $this->status === 'terlambat');
     }
 
     // ==============================================================
@@ -92,22 +93,33 @@ class Loan extends Model
             return;
         }
 
-        if ($this->isLate()) {
+        // Update status (terlambat/dipinjam) berdasarkan tanggal
+        $isLate = $this->isLate();
+        $statusChanged = false;
+
+        if ($isLate && $this->status !== 'terlambat') {
             $this->status = 'terlambat';
-            $calculatedFine = $this->calculateFine();
-            $this->fine_amount = $calculatedFine > 0 ? $calculatedFine : 0;
-            if ($this->fine_amount > 0) {
-                $this->payment_status = $this->payment_status === 'lunas' ? 'lunas' : 'belum_bayar';
-            } else {
-                $this->payment_status = null;
-            }
-        } else {
+            $statusChanged = true;
+        } elseif (!$isLate && $this->status !== 'dipinjam') {
             $this->status = 'dipinjam';
-            $this->fine_amount = 0;
-            $this->payment_status = null;
+            $statusChanged = true;
         }
 
-        $this->save();
+        // Hanya update fine_amount jika belum ada denda manual yang disimpan
+        // (fine_amount = 0 dan payment_status = null artinya belum ada denda manual)
+        if ($this->fine_amount == 0 && $this->payment_status === null) {
+            if ($isLate) {
+                $calculatedFine = $this->calculateFine();
+                $this->fine_amount = $calculatedFine > 0 ? $calculatedFine : 0;
+                if ($this->fine_amount > 0) {
+                    $this->payment_status = 'belum_bayar';
+                }
+            }
+        }
+
+        if ($statusChanged || $this->isDirty()) {
+            $this->save();
+        }
     }
 
     // ==============================================================
@@ -174,7 +186,7 @@ class Loan extends Model
     // ==============================================================
     // SCOPE / QUERY HELPER
     // ==============================================================
-    
+
     // Peminjaman yang aktif (belum dikembalikan)
     public function scopeActive($query)
     {
@@ -185,10 +197,10 @@ class Loan extends Model
     public function scopeOverdue($query)
     {
         return $query->where('status', 'terlambat')
-                     ->orWhere(function($q) {
-                         $q->where('status', 'dipinjam')
-                           ->where('due_date', '<', Carbon::now());
-                     });
+            ->orWhere(function ($q) {
+                $q->where('status', 'dipinjam')
+                    ->where('due_date', '<', Carbon::now());
+            });
     }
 
     // Peminjaman yang memiliki denda
@@ -201,7 +213,7 @@ class Loan extends Model
     public function scopeUnpaidFine($query)
     {
         return $query->where('fine_amount', '>', 0)
-                     ->where('payment_status', 'belum_bayar');
+            ->where('payment_status', 'belum_bayar');
     }
 
     // ==============================================================

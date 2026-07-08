@@ -17,25 +17,26 @@ class DendaController extends Controller
             $loans = Loan::with(['user', 'book'])
                 ->where(function ($query) {
                     $query->where('fine_amount', '>', 0)
-                          ->orWhere('status', 'terlambat');
+                        ->orWhere('status', 'terlambat')
+                        ->orWhere('status', 'dipinjam');
                 })
                 ->where(function ($query) {
                     $query->whereNull('payment_status')
-                          ->orWhere('payment_status', 'belum_bayar');
+                        ->orWhere('payment_status', 'belum_bayar');
                 })
                 ->paginate(10);
-
         } else {
 
             $loans = Loan::with(['book'])
                 ->where('user_id', $user->id)
                 ->where(function ($query) {
                     $query->where('fine_amount', '>', 0)
-                          ->orWhere('status', 'terlambat');
+                        ->orWhere('status', 'terlambat')
+                        ->orWhere('status', 'dipinjam');
                 })
                 ->where(function ($query) {
                     $query->whereNull('payment_status')
-                          ->orWhere('payment_status', 'belum_bayar');
+                        ->orWhere('payment_status', 'belum_bayar');
                 })
                 ->paginate(10);
         }

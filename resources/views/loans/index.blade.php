@@ -62,7 +62,13 @@
 
                                 <td>
                                     @php
-                                        $denda = $loan->calculateFine();
+                                        // Jika ada denda manual dari admin, gunakan itu
+                                        // Jika tidak, hitung otomatis
+                                        if ($loan->fine_amount > 0 || $loan->payment_status !== null) {
+                                            $denda = $loan->fine_amount;
+                                        } else {
+                                            $denda = $loan->calculateFine();
+                                        }
                                         $hariTelat = $loan->getDaysLate();
                                     @endphp
 
