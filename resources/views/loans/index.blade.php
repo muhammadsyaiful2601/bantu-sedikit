@@ -61,12 +61,13 @@
                                 </td>
 
                                 <td>
-                                    @if ($loan->fine_amount > 0)
-                                        Rp {{ number_format($loan->fine_amount, 0, ',', '.') }}
+                                    @php
+                                        $denda = $loan->calculateFine();
+                                        $hariTelat = $loan->getDaysLate();
+                                    @endphp
 
-                                        @php
-                                            $hariTelat = $loan->getDaysLate();
-                                        @endphp
+                                    @if ($denda > 0)
+                                        Rp {{ number_format($denda, 0, ',', '.') }}
 
                                         @if ($hariTelat > 0)
                                             <br>
@@ -75,7 +76,13 @@
                                             </small>
                                         @endif
                                     @else
-                                        -
+                                        @if ($loan->status == 'dipinjam')
+                                            <span class="text-success">Tepat waktu</span>
+                                        @elseif ($loan->status == 'dikembalikan')
+                                            <span class="text-success">Selesai</span>
+                                        @else
+                                            -
+                                        @endif
                                     @endif
                                 </td>
 
