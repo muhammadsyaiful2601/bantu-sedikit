@@ -1,16 +1,23 @@
 <?php
+
 namespace App\Http\Controllers;
 
 use App\Models\Member;
+use App\Models\User;
+use App\Models\VerificationToken;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
 
 class MemberController extends Controller
 {
     public function index()
     {
-        $members = Member::paginate(10);
+        $members = User::where('role', 'member')
+            ->orderBy('created_at', 'desc')
+            ->paginate(10);
         return view('members.index', compact('members'));
     }
 
@@ -39,7 +46,7 @@ class MemberController extends Controller
         ]);
 
         return redirect()->route('members.index')
-                        ->with('success', 'Member berhasil ditambahkan.');
+            ->with('success', 'Member berhasil ditambahkan.');
     }
 
     public function edit(Member $member)
@@ -60,7 +67,7 @@ class MemberController extends Controller
         $member->update($request->all());
 
         return redirect()->route('members.index')
-                        ->with('success', 'Member berhasil diupdate.');
+            ->with('success', 'Member berhasil diupdate.');
     }
 
     public function destroy(Member $member)
@@ -68,6 +75,74 @@ class MemberController extends Controller
         $member->delete();
 
         return redirect()->route('members.index')
-                        ->with('success', 'Member berhasil dihapus.');
+            ->with('success', 'Member berhasil dihapus.');
+    }
+
+    /**
+     * Kirim link verifikasi ke email member
+     */
+    public function sendVerification($id)
+    {
+        $user = User::findOrFail($id);
+
+        if ($user->is_verified) {
+            return redirect()->route('members.index')
+                ->with('info', 'Akun ini sudah terverifikasi.');
+        }
+
+        // Hapus token lama
+        VerificationToken::where('user_id', $user->id)->delete();
+
+        // Buat token baru
+        $token = hash('sha256', $user->email . Str::random(32) . now());
+
+        VerificationToken::create([
+            'user_id' => $user->id,
+            'token' => $token,
+            'expired_at' => Carbon::now()->addDays(1)
+        ]);
+
+        // Link verifikasi
+        $verificationUrl = route('verify.account', ['token' => $token]);
+
+        try {
+            Mail::send('emails.verification', [
+                'name' => $user->name,
+                'verificationUrl' => $verificationUrl
+            ], function ($message) use ($user) {
+                $message->to($user->email)
+                    ->subject('Verifikasi Akun - Perpustakaan');
+            });
+        } catch (\Exception $e) {
+            Log::error('Mail Error: ' . $e->getMessage());
+            return redirect()->route('members.index')
+                ->with('error', 'Gagal mengirim email. Silakan coba lagi.');
+        }
+
+        return redirect()->route('members.index')
+            ->with('success', 'Link verifikasi telah dikirim ke email ' . $user->email);
+    }
+
+    /**
+     * Verifikasi akun via link
+     */
+    public function verifyAccount($token)
+    {
+        $verificationToken = VerificationToken::where('token', $token)->first();
+
+        if (!$verificationToken || !$verificationToken->isValid()) {
+            return redirect()->route('login')
+                ->with('error', 'Link verifikasi tidak valid atau telah kadaluarsa.');
+        }
+
+        $user = $verificationToken->user;
+        $user->is_verified = true;
+        $user->save();
+
+        // Hapus token setelah digunakan
+        $verificationToken->delete();
+
+        return redirect()->route('login')
+            ->with('success', 'Akun Anda berhasil diverifikasi! Silakan login.');
     }
 }

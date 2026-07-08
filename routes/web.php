@@ -24,6 +24,10 @@ Route::get('/verify-otp', [RegisterController::class, 'showOtpForm'])->name('otp
 Route::post('/verify-otp', [RegisterController::class, 'verifyOtp'])->name('otp.verify');
 Route::post('/resend-otp', [RegisterController::class, 'resendOtp'])->name('otp.resend');
 
+// Verifikasi akun via link (public, tanpa auth)
+Route::get('/verify-account/{token}', [MemberController::class, 'verifyAccount'])
+    ->name('verify.account');
+
 // Login
 Route::get('/login', function () {
     return view('auth.login');
@@ -99,6 +103,8 @@ Route::middleware(['auth'])->group(function () {
     // Members - Admin only
     Route::middleware(['check.role:admin'])->group(function () {
         Route::resource('members', MemberController::class);
+        Route::post('/members/{id}/send-verification', [MemberController::class, 'sendVerification'])
+            ->name('members.send-verification');
     });
 
     // ==============================================================

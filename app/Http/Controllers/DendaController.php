@@ -27,17 +27,10 @@ class DendaController extends Controller
                 ->paginate(10);
         } else {
 
+            // Untuk member: tampilkan semua peminjaman miliknya
             $loans = Loan::with(['book'])
                 ->where('user_id', $user->id)
-                ->where(function ($query) {
-                    $query->where('fine_amount', '>', 0)
-                        ->orWhere('status', 'terlambat')
-                        ->orWhere('status', 'dipinjam');
-                })
-                ->where(function ($query) {
-                    $query->whereNull('payment_status')
-                        ->orWhere('payment_status', 'belum_bayar');
-                })
+                ->orderBy('created_at', 'desc')
                 ->paginate(10);
         }
 
